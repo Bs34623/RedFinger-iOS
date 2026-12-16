@@ -1,3 +1,4 @@
+
 import SwiftUI
 import WebKit
 
@@ -13,12 +14,24 @@ struct WebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.allowsBackForwardNavigationGestures = true
+
+        let webView = WKWebView(
+            frame: .zero,
+            configuration: configuration
+        )
+
+        webView.allowsBackForwardNavigationGestures = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.isScrollEnabled = true
+        webView.scrollView.bounces = false
+        webView.isUserInteractionEnabled = true
+        webView.scrollView.isUserInteractionEnabled = true
+
         webView.load(URLRequest(url: url))
+
         return webView
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {}
+    func updateUIView(_ webView: WKWebView, context: Context) {
+    }
 }
