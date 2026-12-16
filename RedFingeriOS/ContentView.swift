@@ -79,6 +79,9 @@ struct WebView: UIViewRepresentable {
 
         view.allowsBackForwardNavigationGestures = true
 
+        // 让网页使用手机屏幕宽度
+        view.scrollView.contentInset = .zero
+
         view.load(URLRequest(url: url))
 
         DispatchQueue.main.async {
