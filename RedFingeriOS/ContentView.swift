@@ -79,9 +79,13 @@ struct WebView: UIViewRepresentable {
 
         view.allowsBackForwardNavigationGestures = true
 
-        // 让网页使用手机屏幕宽度
+        // 允许网页按照 iPhone 屏幕尺寸布局
         view.scrollView.contentInset = .zero
+        view.scrollView.minimumZoomScale = 1.0
+        view.scrollView.maximumZoomScale = 1.0
+        view.scrollView.zoomScale = 1.0
 
+        // 加载网页
         view.load(URLRequest(url: url))
 
         DispatchQueue.main.async {
