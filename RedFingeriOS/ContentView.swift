@@ -13,6 +13,7 @@ struct ContentView: View {
                 url: URL(string: "https://h5app.gc.com.cn/webapp/")!,
                 webView: $webView
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
 
             VStack(alignment: .trailing, spacing: 8) {
@@ -38,7 +39,7 @@ struct ContentView: View {
                     }
 
                     Button {
-                        detectViewport()
+                        detect()
                     } label: {
                         Text("检测")
                     }
@@ -57,7 +58,7 @@ struct ContentView: View {
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(width: 280, height: 260)
+                    .frame(width: 290, height: 300)
                     .padding(8)
                     .background(.black.opacity(0.88))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -66,48 +67,66 @@ struct ContentView: View {
             .padding(.top, 12)
             .padding(.trailing, 12)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .statusBarHidden(true)
     }
 
-    private func detectViewport() {
-        let script = """
-        (() => {
-          return JSON.stringify({
-            viewportMeta: [...document.querySelectorAll('meta[name="viewport"]')]
-              .map(x => x.content),
-            screen: {
-              width: screen.width,
-              height: screen.height,
-              dpr: devicePixelRatio
-            },
-            window: {
-              innerWidth,
-              innerHeight,
-              outerWidth,
-              outerHeight
-            },
-            visualViewport: window.visualViewport ? {
-              width: visualViewport.width,
-              height: visualViewport.height,
-              scale: visualViewport.scale
-            } : null,
-            document: {
-              clientWidth: document.documentElement.clientWidth,
-              clientHeight: document.documentElement.clientHeight,
-              scrollWidth: document.documentElement.scrollWidth,
-              scrollHeight: document.documentElement.scrollHeight
-            }
-          }, null, 2);
-        })();
+    private func detect() {
+        guard let webView = webView else {
+            report = "WebView 尚未创建"
+            return
+        }
+
+        let screenBounds =
+            webView.window?.windowScene?.screen.bounds
+            ?? UIScreen.main.bounds
+
+        let webBounds = webView.bounds
+
+        let nativeScale =
+            webView.window?.windowScene?.screen.nativeScale
+            ?? UIScreen.main.nativeScale
+
+        let nativeReport = """
+        iPhone屏幕尺寸:
+        \(screenBounds.width) × \(screenBounds.height)
+
+        原生像素比例:
+        \(nativeScale)
+
+        WKWebView尺寸:
+        \(webBounds.width) × \(webBounds.height)
+
         """
 
-        webView?.evaluateJavaScript(script) { result, error in
+        let script = """
+        (() => JSON.stringify({
+          screen: {
+            width: screen.width,
+            height: screen.height,
+            dpr: devicePixelRatio
+          },
+          viewport: {
+            width: innerWidth,
+            height: innerHeight
+          },
+          visualViewport: {
+            width: visualViewport.width,
+            height: visualViewport.height,
+            scale: visualViewport.scale
+          }
+        }, null, 2))();
+        """
+
+        webView.evaluateJavaScript(script) { result, error in
             DispatchQueue.main.async {
                 if let error = error {
-                    report = "检测失败：\(error.localizedDescription)"
+                    report = nativeReport +
+                        "网页检测失败：\(error.localizedDescription)"
                 } else {
-                    report = result as? String ?? "没有检测结果"
+                    report = nativeReport +
+                        "网页尺寸：\n\(result as? String ?? "无结果")"
                 }
             }
         }
