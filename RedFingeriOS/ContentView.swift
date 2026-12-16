@@ -38,7 +38,7 @@ struct ContentView: View {
                     }
 
                     Button {
-                        detectPlayer()
+                        detectViewport()
                     } label: {
                         Text("检测")
                     }
@@ -70,48 +70,34 @@ struct ContentView: View {
         .statusBarHidden(true)
     }
 
-    private func detectPlayer() {
+    private func detectViewport() {
         let script = """
         (() => {
-          const all = [...document.querySelectorAll('*')];
-
-          const results = all.map(el => {
-            const r = el.getBoundingClientRect();
-            const s = getComputedStyle(el);
-
-            return {
-              tag: el.tagName,
-              id: el.id,
-              className: typeof el.className === 'string'
-                ? el.className.slice(0, 80) : '',
-              width: Math.round(r.width),
-              height: Math.round(r.height),
-              top: Math.round(r.top),
-              left: Math.round(r.left),
-              position: s.position,
-              overflow: s.overflow,
-              background: s.backgroundColor
-            };
-          }).filter(x =>
-            x.width > 150 &&
-            x.height > 150 &&
-            x.width < innerWidth + 100 &&
-            x.height < innerHeight + 300
-          );
-
-          results.sort((a,b) =>
-            b.width*b.height - a.width*a.height
-          );
-
           return JSON.stringify({
-            viewport: {
-              width: innerWidth,
-              height: innerHeight,
-              screenWidth: screen.width,
-              screenHeight: screen.height,
-              devicePixelRatio: devicePixelRatio
+            viewportMeta: [...document.querySelectorAll('meta[name="viewport"]')]
+              .map(x => x.content),
+            screen: {
+              width: screen.width,
+              height: screen.height,
+              dpr: devicePixelRatio
             },
-            elements: results.slice(0, 20)
+            window: {
+              innerWidth,
+              innerHeight,
+              outerWidth,
+              outerHeight
+            },
+            visualViewport: window.visualViewport ? {
+              width: visualViewport.width,
+              height: visualViewport.height,
+              scale: visualViewport.scale
+            } : null,
+            document: {
+              clientWidth: document.documentElement.clientWidth,
+              clientHeight: document.documentElement.clientHeight,
+              scrollWidth: document.documentElement.scrollWidth,
+              scrollHeight: document.documentElement.scrollHeight
+            }
           }, null, 2);
         })();
         """
@@ -119,7 +105,7 @@ struct ContentView: View {
         webView?.evaluateJavaScript(script) { result, error in
             DispatchQueue.main.async {
                 if let error = error {
-                    report = "检测失败：\\(error.localizedDescription)"
+                    report = "检测失败：\(error.localizedDescription)"
                 } else {
                     report = result as? String ?? "没有检测结果"
                 }
