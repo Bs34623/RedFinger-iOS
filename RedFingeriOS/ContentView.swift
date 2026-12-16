@@ -5,6 +5,7 @@ import WebKit
 struct ContentView: View {
     @State private var webView: WKWebView?
     @State private var isFullscreen = true
+    @State private var report = "尚未检测"
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -14,41 +15,81 @@ struct ContentView: View {
             )
             .ignoresSafeArea()
 
-            HStack(spacing: 12) {
-                if !isFullscreen {
-                    Button {
-                        webView?.goBack()
-                    } label: {
-                        Image(systemName: "chevron.left")
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 10) {
+                    if !isFullscreen {
+                        Button {
+                            webView?.goBack()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                        }
+
+                        Button {
+                            webView?.reload()
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
                     }
 
                     Button {
-                        webView?.reload()
+                        withAnimation {
+                            isFullscreen.toggle()
+                        }
                     } label: {
-                        Image(systemName: "arrow.clockwise")
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    }
+
+                    Button {
+                        detectPlayer()
+                    } label: {
+                        Text("检测")
                     }
                 }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(.white)
+                .padding(12)
+                .background(.black.opacity(0.75))
+                .clipShape(Capsule())
 
-                Button {
-                    withAnimation {
-                        isFullscreen.toggle()
-                    }
-                } label: {
-                    Image(systemName: isFullscreen
-                          ? "arrow.down.right.and.arrow.up.left"
-                          : "arrow.up.left.and.arrow.down.right")
+                if !report.isEmpty && report != "尚未检测" {
+                    Text(report)
+                        .font(.system(size: 11))
+                        .foregroundColor(.white)
+                        .padding(10)
+                        .background(.black.opacity(0.8))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .frame(maxWidth: 260, alignment: .trailing)
                 }
             }
-            .font(.system(size: 17, weight: .bold))
-            .foregroundColor(.white)
-            .padding(12)
-            .background(.black.opacity(0.65))
-            .clipShape(Capsule())
             .padding(.top, 12)
             .padding(.trailing, 12)
         }
         .ignoresSafeArea()
         .statusBarHidden(true)
+    }
+
+    private func detectPlayer() {
+        let script = """
+        (() => {
+          const els = [...document.querySelectorAll('video, canvas, iframe')];
+          const data = els.map((el, i) => {
+            const r = el.getBoundingClientRect();
+            return `${el.tagName} ${i}: ${Math.round(r.width)}×${Math.round(r.height)} top=${Math.round(r.top)}`;
+          });
+          return `网页: ${innerWidth}×${innerHeight}\\n` +
+                 (data.length ? data.join('\\n') : '没有找到 video/canvas/iframe');
+        })();
+        """
+
+        webView?.evaluateJavaScript(script) { result, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    report = "检测失败：\(error.localizedDescription)"
+                } else {
+                    report = result as? String ?? "没有检测结果"
+                }
+            }
+        }
     }
 }
 
@@ -58,34 +99,21 @@ struct WebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
-
         configuration.websiteDataStore = .default()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
 
-        let view = WKWebView(
-            frame: .zero,
-            configuration: configuration
-        )
+        let view = WKWebView(frame: .zero, configuration: configuration)
 
         view.isUserInteractionEnabled = true
         view.isMultipleTouchEnabled = true
-
         view.scrollView.isScrollEnabled = true
         view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.delaysContentTouches = false
         view.scrollView.canCancelContentTouches = false
-
         view.allowsBackForwardNavigationGestures = true
 
-        // 允许网页按照 iPhone 屏幕尺寸布局
-        view.scrollView.contentInset = .zero
-        view.scrollView.minimumZoomScale = 1.0
-        view.scrollView.maximumZoomScale = 1.0
-        view.scrollView.zoomScale = 1.0
-
-        // 加载网页
         view.load(URLRequest(url: url))
 
         DispatchQueue.main.async {
@@ -95,9 +123,6 @@ struct WebView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(
-        _ webView: WKWebView,
-        context: Context
-    ) {
+    func updateUIView(_ webView: WKWebView, context: Context) {
     }
 }
