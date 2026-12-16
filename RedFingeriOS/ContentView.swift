@@ -5,7 +5,7 @@ import WebKit
 struct ContentView: View {
     @State private var webView: WKWebView?
     @State private var isFullscreen = true
-    @State private var report = "尚未检测"
+    @State private var report = ""
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -32,9 +32,7 @@ struct ContentView: View {
                     }
 
                     Button {
-                        withAnimation {
-                            isFullscreen.toggle()
-                        }
+                        isFullscreen.toggle()
                     } label: {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                     }
@@ -51,14 +49,18 @@ struct ContentView: View {
                 .background(.black.opacity(0.75))
                 .clipShape(Capsule())
 
-                if !report.isEmpty && report != "尚未检测" {
-                    Text(report)
-                        .font(.system(size: 11))
-                        .foregroundColor(.white)
-                        .padding(10)
-                        .background(.black.opacity(0.8))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .frame(maxWidth: 260, alignment: .trailing)
+                if !report.isEmpty {
+                    ScrollView {
+                        Text(report)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(.white)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(width: 280, height: 260)
+                    .padding(8)
+                    .background(.black.opacity(0.88))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
             }
             .padding(.top, 12)
@@ -71,20 +73,53 @@ struct ContentView: View {
     private func detectPlayer() {
         let script = """
         (() => {
-          const els = [...document.querySelectorAll('video, canvas, iframe')];
-          const data = els.map((el, i) => {
+          const all = [...document.querySelectorAll('*')];
+
+          const results = all.map(el => {
             const r = el.getBoundingClientRect();
-            return `${el.tagName} ${i}: ${Math.round(r.width)}×${Math.round(r.height)} top=${Math.round(r.top)}`;
-          });
-          return `网页: ${innerWidth}×${innerHeight}\\n` +
-                 (data.length ? data.join('\\n') : '没有找到 video/canvas/iframe');
+            const s = getComputedStyle(el);
+
+            return {
+              tag: el.tagName,
+              id: el.id,
+              className: typeof el.className === 'string'
+                ? el.className.slice(0, 80) : '',
+              width: Math.round(r.width),
+              height: Math.round(r.height),
+              top: Math.round(r.top),
+              left: Math.round(r.left),
+              position: s.position,
+              overflow: s.overflow,
+              background: s.backgroundColor
+            };
+          }).filter(x =>
+            x.width > 150 &&
+            x.height > 150 &&
+            x.width < innerWidth + 100 &&
+            x.height < innerHeight + 300
+          );
+
+          results.sort((a,b) =>
+            b.width*b.height - a.width*a.height
+          );
+
+          return JSON.stringify({
+            viewport: {
+              width: innerWidth,
+              height: innerHeight,
+              screenWidth: screen.width,
+              screenHeight: screen.height,
+              devicePixelRatio: devicePixelRatio
+            },
+            elements: results.slice(0, 20)
+          }, null, 2);
         })();
         """
 
         webView?.evaluateJavaScript(script) { result, error in
             DispatchQueue.main.async {
                 if let error = error {
-                    report = "检测失败：\(error.localizedDescription)"
+                    report = "检测失败：\\(error.localizedDescription)"
                 } else {
                     report = result as? String ?? "没有检测结果"
                 }
@@ -99,19 +134,25 @@ struct WebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
+
         configuration.websiteDataStore = .default()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
 
-        let view = WKWebView(frame: .zero, configuration: configuration)
+        let view = WKWebView(
+            frame: .zero,
+            configuration: configuration
+        )
 
         view.isUserInteractionEnabled = true
         view.isMultipleTouchEnabled = true
+
         view.scrollView.isScrollEnabled = true
         view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.delaysContentTouches = false
         view.scrollView.canCancelContentTouches = false
+
         view.allowsBackForwardNavigationGestures = true
 
         view.load(URLRequest(url: url))
@@ -123,6 +164,9 @@ struct WebView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
+    func updateUIView(
+        _ webView: WKWebView,
+        context: Context
+    ) {
     }
 }
