@@ -3,49 +3,89 @@ import SwiftUI
 import WebKit
 
 struct ContentView: View {
+    @State private var webView: WKWebView?
+    @State private var isFullscreen = true
+
     var body: some View {
-        WebView(url: URL(string: "https://h5app.gc.com.cn/webapp/")!)
+        ZStack(alignment: .topTrailing) {
+            WebView(
+                url: URL(string: "https://h5app.gc.com.cn/webapp/")!,
+                webView: $webView
+            )
             .ignoresSafeArea()
-            .statusBarHidden(true)
+
+            HStack(spacing: 12) {
+                if !isFullscreen {
+                    Button {
+                        webView?.goBack()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                    }
+
+                    Button {
+                        webView?.reload()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                }
+
+                Button {
+                    withAnimation {
+                        isFullscreen.toggle()
+                    }
+                } label: {
+                    Image(systemName: isFullscreen
+                          ? "arrow.down.right.and.arrow.up.left"
+                          : "arrow.up.left.and.arrow.down.right")
+                }
+            }
+            .font(.system(size: 17, weight: .bold))
+            .foregroundColor(.white)
+            .padding(12)
+            .background(.black.opacity(0.65))
+            .clipShape(Capsule())
+            .padding(.top, 12)
+            .padding(.trailing, 12)
+        }
+        .ignoresSafeArea()
+        .statusBarHidden(true)
     }
 }
 
 struct WebView: UIViewRepresentable {
     let url: URL
+    @Binding var webView: WKWebView?
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
 
-        // 使用默认网站数据存储，保留 Cookie
         configuration.websiteDataStore = .default()
-
-        // 允许网页内播放视频
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
 
-        let webView = WKWebView(
+        let view = WKWebView(
             frame: .zero,
             configuration: configuration
         )
 
-        // 触摸设置
-        webView.isUserInteractionEnabled = true
-        webView.isMultipleTouchEnabled = true
+        view.isUserInteractionEnabled = true
+        view.isMultipleTouchEnabled = true
 
-        // 页面滚动设置
-        webView.scrollView.isScrollEnabled = true
-        webView.scrollView.bounces = false
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.delaysContentTouches = false
-        webView.scrollView.canCancelContentTouches = false
+        view.scrollView.isScrollEnabled = true
+        view.scrollView.bounces = false
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.scrollView.delaysContentTouches = false
+        view.scrollView.canCancelContentTouches = false
 
-        // 网页导航设置
-        webView.allowsBackForwardNavigationGestures = true
+        view.allowsBackForwardNavigationGestures = true
 
-        // 加载红手指网页
-        webView.load(URLRequest(url: url))
+        view.load(URLRequest(url: url))
 
-        return webView
+        DispatchQueue.main.async {
+            self.webView = view
+        }
+
+        return view
     }
 
     func updateUIView(
